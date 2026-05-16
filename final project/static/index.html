@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Festiva Planner AI</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+    <div class="background-shapes">
+        <div class="shape shape-1"></div>
+        <div class="shape shape-2"></div>
+        <div class="shape shape-3"></div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>✨ Festiva Planner AI</h1>
+            <p>Your intelligent assistant for flawless events.</p>
+        </header>
+
+        <main>
+            <div class="glass-panel form-section">
+                <h2>Create New Event Plan</h2>
+                <form id="planner-form">
+                    <div class="form-group">
+                        <label for="event_type">Event Type</label>
+                        <select id="event_type" required>
+                            <option value="" disabled selected>Select an event type</option>
+                            <option value="Wedding">Wedding</option>
+                            <option value="Corporate">Corporate Event</option>
+                            <option value="Birthday">Birthday Party</option>
+                            <option value="Anniversary">Anniversary</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="city">City</label>
+                        <input type="text" id="city" placeholder="e.g., Bangalore" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="budget">Total Budget (₹)</label>
+                        <input type="number" id="budget" placeholder="e.g., 1000000" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="preferences">Preferences & Special Requests</label>
+                        <textarea id="preferences" rows="3" placeholder="e.g., I want a beach theme, vegetarian catering only..."></textarea>
+                    </div>
+
+                    <button type="submit" id="submit-btn">
+                        <span>Generate Plan</span>
+                        <div class="loader" id="loader"></div>
+                    </button>
+                </form>
+            </div>
+
+            <div class="results-section" id="results-section" style="display: none;">
+                <div class="glass-panel budget-breakdown">
+                    <h2>Budget Breakdown (ML Predicted)</h2>
+                    <div id="budget-content" class="budget-grid"></div>
+                </div>
+
+                <div class="glass-panel plan-output">
+                    <h2>AI Event Plan</h2>
+                    <div id="plan-content" class="markdown-body"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.getElementById('planner-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submit-btn');
+            const loader = document.getElementById('loader');
+            const btnText = submitBtn.querySelector('span');
+            const resultsSection = document.getElementById('results-section');
+            
+            // UI Loading state
+            btnText.style.display = 'none';
+            loader.style.display = 'block';
+            submitBtn.disabled = true;
+            
+            const payload = {
+                event_type: document.getElementById('event_type').value,
+                city: document.getElementById('city').value,
+                budget: parseFloat(document.getElementById('budget').value),
+                preferences: document.getElementById('preferences').value || "None"
+            };
+
+            try {
+                const response = await fetch('/api/plan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                
+                if (!response.ok) {
+                    throw new Error(data.detail || 'Failed to generate plan');
+                }
+
+                // Populate Budget
+                const budgetDiv = document.getElementById('budget-content');
+                budgetDiv.innerHTML = '';
+                for (const [category, amount] of Object.entries(data.budget_breakdown)) {
+                    budgetDiv.innerHTML += `
+                        <div class="budget-card">
+                            <span class="budget-cat">${category}</span>
+                            <span class="budget-amt">₹${amount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                        </div>
+                    `;
+                }
+
+                // Populate Plan
+                const planDiv = document.getElementById('plan-content');
+                planDiv.innerHTML = marked.parse(data.plan);
+                
+                resultsSection.style.display = 'block';
+                
+                // Scroll to results
+                resultsSection.scrollIntoView({ behavior: 'smooth' });
+
+            } catch (error) {
+                alert("Error: " + error.message);
+            } finally {
+                btnText.style.display = 'block';
+                loader.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
